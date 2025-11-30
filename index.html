@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spedster | Premium Cycle Repair</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;500;700&family=Space+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- GLTFLoader (REQUIRED for external models) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    
+    <!-- GSAP & ScrollTrigger -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    
+    <!-- Lenis Smooth Scroll -->
+    <script src="https://cdn.jsdelivr.net/gh/studio-freight/lenis@1.0.29/bundled/lenis.min.js"></script>
+
+    <style>
+        :root {
+            --accent: #FF4D00;
+            --dark: #0a0a0a;
+        }
+        
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--dark);
+            color: white;
+            overflow-x: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        h1, h2, h3, .heading {
+            font-family: 'Oswald', sans-serif;
+            text-transform: uppercase;
+        }
+
+        /* Canvas container fixed behind content */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Content needs z-index to sit above canvas */
+        .content-layer {
+            position: relative;
+            z-index: 10;
+        }
+
+        .outline-text {
+            -webkit-text-stroke: 2px rgba(255, 255, 255, 0.5);
+            color: transparent;
+        }
+        
+        @media (max-width: 768px) {
+            .outline-text {
+                -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.5);
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+
+        .service-card {
+            backdrop-filter: blur(10px);
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.4s ease;
+        }
+        .service-card:hover {
+            border-color: var(--accent);
+            background: rgba(255,255,255,0.08);
+        }
+        
+        @media (max-width: 768px) {
+            .service-card {
+                height: auto !important;
+                min-height: 40vh;
+            }
+        }
+
+        .line-loader {
+            width: 0%;
+            height: 2px;
+            background: var(--accent);
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 100;
+        }
+        
+        /* Mobile Navigation */
+        @media (max-width: 768px) {
+            nav {
+                padding: 1rem 1.5rem;
+            }
+            nav .text-2xl {
+                font-size: 1.5rem;
+            }
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 1000;
+            overflow-y: auto;
+            backdrop-filter: blur(10px);
+            padding: 1rem;
+            -webkit-overflow-scrolling: touch;
+        }
+        .modal.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { 
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .modal-content {
+            animation: slideUp 0.4s ease;
+            margin: 2rem auto;
+            position: relative;
+        }
+        
+        @media (max-width: 768px) {
+            .modal {
+                padding: 0.5rem;
+                align-items: flex-start;
+            }
+            .modal-content {
+                margin: 1rem auto;
+                max-height: none;
+            }
+        }
+        
+        .price-card {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .price-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-5px);
+            background: rgba(255,255,255,0.08);
+        }
+        .price-card.selected {
+            border-color: var(--accent);
+            background: rgba(255,77,0,0.1);
+        }
+        
+        @media (max-width: 768px) {
+            .price-card:hover {
+                transform: translateY(0);
+            }
+            .price-card:active {
+                transform: scale(0.98);
+            }
+        }
+        
+        /* Checkmark Animation */
+        .checkmark-circle {
+            stroke-dasharray: 166;
+            stroke-dashoffset: 166;
+            animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+        }
+        .checkmark-check {
+            transform-origin: 50% 50%;
+            stroke-dasharray: 48;
+            stroke-dashoffset: 48;
+            animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.4s forwards;
+        }
+        @keyframes stroke {
+            100% {
+                stroke-dashoffset: 0;
+            }
+        }
+        
+        /* Pulse Animation */
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+        .pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        /* Accident Shake Animation */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+            20%, 40%, 60%, 80% { transform: translateX(10px); }
+        }
+        .shake {
+            animation: shake 0.5s ease;
+        }
+
+        /* Close Button */
+        .close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            width: 40px;
+            height: 40px;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .close-btn:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            transform: rotate(90deg);
+        }
+        .close-btn::before,
+        .close-btn::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 2px;
+            background: white;
+        }
+        .close-btn::before {
+            transform: rotate(45deg);
+        }
+        .close-btn::after {
+            transform: rotate(-45deg);
+        }
+
+        /* Icon Styles */
+        .icon-container {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto 2rem;
+            position: relative;
+        }
+        @media (max-width: 768px) {
+            .icon-container {
+                width: 80px;
+                height: 80px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-orange-500 selection:text-white">
+
+    <!-- Loading Bar -->
+    <div class="line-loader"></div>
+
+    <!-- 3D Background -->
+    <div id="canvas-container"></div>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 px-6 py-6 flex justify-between items-center mix-blend-difference text-white">
+        <div class="text-2xl font-bold tracking-tighter heading">SPED<span class="text-orange-500">STER</span></div>
+        <div class="hidden md:flex gap-8 text-sm font-medium tracking-widest uppercase">
+            <a href="#services" class="hover:text-orange-500 transition-colors">Services</a>
+            <a href="#process" class="hover:text-orange-500 transition-colors">Process</a>
+            <a href="#booking" class="hover:text-orange-500 transition-colors">Book Now</a>
+        </div>
+        <button class="border border-white/20 px-6 py-2 rounded-full hover:bg-white hover:text-black transition-all duration-300 uppercase text-xs tracking-widest">
+            Menu
+        </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="content-layer">
+        <!-- Section 1: Hero -->
+        <section class="min-h-screen w-full flex flex-col justify-center items-start px-6 md:px-24 py-20 relative" id="hero">
+            <div class="overflow-hidden"><h1 class="hero-text text-[15vw] md:text-[12vw] leading-[0.85] font-bold opacity-0 translate-y-20">PRECISION</h1></div>
+            <div class="overflow-hidden"><h1 class="hero-text text-[15vw] md:text-[12vw] leading-[0.85] font-bold text-orange-500 opacity-0 translate-y-20">CYCLE</h1></div>
+            <div class="overflow-hidden"><h1 class="hero-text text-[15vw] md:text-[12vw] leading-[0.85] font-bold opacity-0 translate-y-20 outline-text">REPAIR</h1></div>
+            <p class="mt-8 max-w-md text-gray-400 text-base md:text-lg hero-sub opacity-0">Professional maintenance for professional riders. We bring life back to your machine using state-of-the-art diagnostics.</p>
+        </section>
+
+        <!-- Section 2: The Problem (Exploded View Trigger) -->
+        <section class="h-[120vh] md:h-[150vh] w-full relative" id="explode-trigger">
+            <div class="sticky top-0 h-screen w-full flex items-center justify-start px-6 md:px-24 pointer-events-none">
+                <div class="max-w-xl z-20 mix-blend-difference">
+                    <h2 class="text-5xl md:text-8xl mb-6 font-bold text-white">DIAGNOSTICS</h2>
+                    <p class="text-base md:text-xl text-gray-300 bg-black/50 backdrop-blur-md p-4 md:p-6 border-l-2 border-orange-500">
+                        Every click, squeak, and wobble tells a story. We disassemble to the core to find the root cause.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Services -->
+        <section class="py-20 md:py-32 w-full px-6 md:px-24 relative bg-black/80 backdrop-blur-sm" id="services">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-16 md:mb-24">
+                <h2 class="text-5xl md:text-7xl font-bold uppercase">Our <br><span class="text-orange-500">Expertise</span></h2>
+                <p class="max-w-sm text-gray-400 text-sm md:text-base mt-6 md:mt-0">Comprehensive service packages designed for road, mountain, and hybrid geometric structures.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+                <div class="service-card p-8 md:p-10 h-[50vh] flex flex-col justify-between group">
+                    <div class="text-4xl md:text-5xl text-gray-700 group-hover:text-orange-500 transition-colors">01</div>
+                    <div><h3 class="text-2xl md:text-3xl font-bold mb-3 md:mb-4">The Tune-Up</h3><p class="text-gray-400 text-sm">Gear indexing, brake alignment, and full safety check.</p></div>
+                    <div class="w-full h-[1px] bg-gray-700 group-hover:bg-orange-500 transition-colors"></div>
+                </div>
+                <div class="service-card p-8 md:p-10 h-[50vh] flex flex-col justify-between group md:mt-0">
+                    <div class="text-4xl md:text-5xl text-gray-700 group-hover:text-orange-500 transition-colors">02</div>
+                    <div><h3 class="text-2xl md:text-3xl font-bold mb-3 md:mb-4">Deep Clean</h3><p class="text-gray-400 text-sm">Drivetrain degreasing, ultrasonic cleaning, and fresh lubrication.</p></div>
+                    <div class="w-full h-[1px] bg-gray-700 group-hover:bg-orange-500 transition-colors"></div>
+                </div>
+                <div class="service-card p-8 md:p-10 h-[50vh] flex flex-col justify-between group md:mt-24">
+                    <div class="text-4xl md:text-5xl text-gray-700 group-hover:text-orange-500 transition-colors">03</div>
+                    <div><h3 class="text-2xl md:text-3xl font-bold mb-3 md:mb-4">Overhaul</h3><p class="text-gray-400 text-sm">Complete disassembly. Bearing replacement, cable routing, and frame polishing.</p></div>
+                    <div class="w-full h-[1px] bg-gray-700 group-hover:bg-orange-500 transition-colors"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Ride Fast (New Design) -->
+        <section id="ride-fast" class="h-[80vh] md:h-[100vh] w-full flex flex-col items-center justify-center overflow-hidden relative bg-black my-16 md:my-24">
+            <!-- Background Image with Overlay -->
+            <div class="absolute inset-0 z-0">
+                <img src="https://images.unsplash.com/photo-1559348349-86f1f65817fe?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover opacity-30 parallax-img scale-110" alt="Bike Shop">
+                <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black"></div>
+            </div>
+            
+            <!-- Dynamic Text Container -->
+            <div class="z-10 relative w-full max-w-[90vw] mix-blend-color-dodge flex flex-col justify-center">
+                <h2 class="ride-text-1 text-[22vw] md:text-[20vw] font-bold leading-[0.8] text-white tracking-tighter text-left translate-x-[-5vw]">RIDE</h2>
+                <h2 class="ride-text-2 text-[22vw] md:text-[20vw] font-bold leading-[0.8] outline-text tracking-tighter text-right translate-x-[5vw] italic">FAST</h2>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="min-h-screen w-full flex flex-col justify-between p-6 md:p-24 bg-orange-600 text-black relative overflow-hidden" id="booking">
+            <div class="z-10 relative flex-1 flex flex-col justify-center">
+                <h2 class="text-[15vw] md:text-[12vw] leading-[0.85] font-bold uppercase tracking-tighter">Ready to<br>Roll?</h2>
+                <button id="bookServiceBtn" class="mt-8 md:mt-12 bg-black text-white px-8 md:px-12 py-3 md:py-4 rounded-full text-lg md:text-xl hover:scale-105 transition-transform font-bold uppercase w-fit">Book Service</button>
+            </div>
+            
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end border-t border-black/20 pt-6 md:pt-8 z-10 relative font-bold w-full gap-4">
+                <div>
+                    <p class="text-sm md:text-base">&copy; 2025 SPEDSTER</p>
+                    <p class="text-xs md:text-sm opacity-70">shreyashshindeoffical@gmail.com</p>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Price Plan Modal -->
+    <div id="priceModal" class="modal">
+        <div class="modal-content w-full max-w-6xl px-4 md:px-6 py-8 md:py-12 relative">
+            <div class="close-btn" id="closeModal"></div>
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 md:mb-12 pr-12">
+                <h2 class="text-3xl md:text-6xl font-bold">Choose Your Plan</h2>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8">
+                <!-- Basic Plan -->
+                <div class="price-card p-6 md:p-8 rounded-2xl" data-plan="basic" data-price="₹299">
+                    <div class="text-sm text-orange-500 font-bold mb-4">BASIC</div>
+                    <div class="text-4xl md:text-5xl font-bold mb-2">₹299</div>
+                    <div class="text-gray-400 mb-6 md:mb-8 text-sm md:text-base">The Tune-Up</div>
+                    <ul class="space-y-3 md:space-y-4 mb-6 md:mb-8 text-sm md:text-base">
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Gear indexing</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Brake alignment</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Safety check</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> 24hr turnaround</li>
+                    </ul>
+                    <button class="select-plan w-full bg-white text-black py-3 rounded-full font-bold hover:bg-orange-500 hover:text-white transition-all text-sm md:text-base">Select Plan</button>
+                </div>
+
+                <!-- Pro Plan - Hidden on Mobile -->
+                <div class="price-card p-6 md:p-8 rounded-2xl border-orange-500 hidden md:block" data-plan="pro" data-price="₹599">
+                    <div class="text-sm text-orange-500 font-bold mb-4">PROFESSIONAL</div>
+                    <div class="text-4xl md:text-5xl font-bold mb-2">₹599</div>
+                    <div class="text-gray-400 mb-6 md:mb-8 text-sm md:text-base">Deep Clean</div>
+                    <ul class="space-y-3 md:space-y-4 mb-6 md:mb-8 text-sm md:text-base">
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Everything in Basic</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Drivetrain degreasing</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Ultrasonic cleaning</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Fresh lubrication</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> 12hr turnaround</li>
+                    </ul>
+                    <button class="select-plan w-full bg-orange-500 text-white py-3 rounded-full font-bold hover:bg-orange-600 transition-all text-sm md:text-base">Select Plan</button>
+                </div>
+
+                <!-- Premium Plan - Hidden on Mobile -->
+                <div class="price-card p-6 md:p-8 rounded-2xl hidden md:block" data-plan="premium" data-price="₹1299">
+                    <div class="text-sm text-orange-500 font-bold mb-4">PREMIUM</div>
+                    <div class="text-4xl md:text-5xl font-bold mb-2">₹1299</div>
+                    <div class="text-gray-400 mb-6 md:mb-8 text-sm md:text-base">Complete Overhaul</div>
+                    <ul class="space-y-3 md:space-y-4 mb-6 md:mb-8 text-sm md:text-base">
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Everything in Pro</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Complete disassembly</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Bearing replacement</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Cable routing</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> Frame polishing</li>
+                        <li class="flex items-start"><span class="text-orange-500 mr-2">✓</span> 6hr turnaround</li>
+                    </ul>
+                    <button class="select-plan w-full bg-white text-black py-3 rounded-full font-bold hover:bg-orange-500 hover:text-white transition-all text-sm md:text-base">Select Plan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content text-center px-4 md:px-6 relative max-w-lg">
+            <div class="close-btn" id="closeConfirmModal"></div>
+            <svg class="w-24 h-24 md:w-32 md:h-32 mx-auto mb-6 md:mb-8" viewBox="0 0 52 52">
+                <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none" stroke="#FF4D00" stroke-width="2"/>
+                <path class="checkmark-check" fill="none" stroke="#FF4D00" stroke-width="3" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+            </svg>
+            <h2 class="text-3xl md:text-5xl font-bold mb-4">Booking Confirmed!</h2>
+            <p class="text-lg md:text-xl text-gray-400 mb-2">Your <span id="selectedPlan"></span> plan</p>
+            <p class="text-2xl md:text-3xl font-bold text-orange-500 mb-6 md:mb-8"><span id="selectedPrice"></span></p>
+            <div class="pulse">
+                <!-- Cyclist Icon SVG -->
+                <div class="icon-container">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="7" cy="19" r="2.5" stroke="#FF4D00" stroke-width="1.5"/>
+                        <circle cx="17" cy="19" r="2.5" stroke="#FF4D00" stroke-width="1.5"/>
+                        <path d="M12 5L14 9H18L16 13L12 19L10 13H6L8 9H12V5Z" stroke="#FF4D00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="12" cy="4" r="1.5" fill="#FF4D00"/>
+                    </svg>
+                </div>
+                <p class="text-xl md:text-2xl mb-4">Driver arriving in</p>
+                <p class="text-5xl md:text-6xl font-bold text-orange-500" id="countdown">10</p>
+                <p class="text-lg md:text-xl text-gray-400 mt-2">seconds</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Accident Modal -->
+    <div id="accidentModal" class="modal">
+        <div class="modal-content text-center px-4 md:px-6 max-w-2xl shake relative">
+            <div class="close-btn" id="closeAccidentModal"></div>
+            <!-- Accident Icon SVG -->
+            <div class="icon-container mx-auto mb-4 md:mb-6">
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L2 22h20L12 2z" fill="#DC2626" stroke="#EF4444" stroke-width="1.5"/>
+                    <path d="M12 9v4M12 17v.01" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <h2 class="text-3xl md:text-5xl font-bold mb-4 md:mb-6 text-red-500">OH NO!</h2>
+            <p class="text-xl md:text-2xl mb-3 md:mb-4">Our driver couldn't reach you...</p>
+            <p class="text-base md:text-xl text-gray-400 mb-6 md:mb-8">He got into an accident while transporting your cycle.</p>
+            <div class="bg-red-900/30 border-2 border-red-500 rounded-2xl p-6 md:p-8 mb-6 md:mb-8">
+                <!-- Warning Icon -->
+                <svg class="w-12 h-12 md:w-16 md:h-16 mx-auto mb-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="12" cy="12" r="10" stroke="#EF4444" stroke-width="2"/>
+                    <path d="M12 7v6M12 16v.01" stroke="#EF4444" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <p class="text-xl md:text-2xl font-bold mb-3 md:mb-4">This could happen to YOU too!</p>
+                <p class="text-sm md:text-lg text-gray-300">Accidents are unpredictable. Protect yourself and your cycle.</p>
+            </div>
+            <a href="https://www.example-insurance.com" target="_blank" class="inline-block bg-orange-500 text-white px-8 md:px-12 py-3 md:py-4 rounded-full text-lg md:text-xl font-bold hover:bg-orange-600 transition-all hover:scale-105 mb-4">
+                Get Insurance Now →
+            </a>
+            <p class="text-xs md:text-sm text-gray-500 mt-4 md:mt-6">Protect what matters. Click above to learn more.</p>
+        </div>
+    </div>
+
+    <script>
+        // Modal Functionality
+        const bookServiceBtn = document.getElementById('bookServiceBtn');
+        const priceModal = document.getElementById('priceModal');
+        const confirmModal = document.getElementById('confirmModal');
+        const accidentModal = document.getElementById('accidentModal');
+        const closeModal = document.getElementById('closeModal');
+        const closeConfirmModal = document.getElementById('closeConfirmModal');
+        const closeAccidentModal = document.getElementById('closeAccidentModal');
+        const selectPlanBtns = document.querySelectorAll('.select-plan');
+        const priceCards = document.querySelectorAll('.price-card');
+
+        let countdownInterval;
+
+        // Open price modal
+        bookServiceBtn.addEventListener('click', () => {
+            priceModal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+
+        // Close modals function
+        function closeAllModals() {
+            priceModal.classList.remove('active');
+            confirmModal.classList.remove('active');
+            accidentModal.classList.remove('active');
+            document.body.style.overflow = 'auto';
+            if (countdownInterval) clearInterval(countdownInterval);
+        }
+
+        // Close modal buttons
+        closeModal.addEventListener('click', closeAllModals);
+        closeConfirmModal.addEventListener('click', closeAllModals);
+        closeAccidentModal.addEventListener('click', closeAllModals);
+
+        // Close on backdrop click
+        [priceModal, confirmModal, accidentModal].forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                // Only close if clicking directly on the modal background, not the content
+                if (e.target === modal) {
+                    closeAllModals();
+                }
+            });
+        });
+
+        // Select plan
+        priceCards.forEach(card => {
+            card.addEventListener('click', function() {
+                priceCards.forEach(c => c.classList.remove('selected'));
+                this.classList.add('selected');
+            });
+        });
+
+        selectPlanBtns.forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const card = this.closest('.price-card');
+                const plan = card.dataset.plan;
+                const price = card.dataset.price;
+                
+                // Update confirmation modal
+                document.getElementById('selectedPlan').textContent = plan.toUpperCase();
+                document.getElementById('selectedPrice').textContent = price;
+                
+                // Close price modal and open confirmation
+                priceModal.classList.remove('active');
+                confirmModal.classList.add('active');
+                
+                // Start countdown
+                startCountdown();
+            });
+        });
+
+        function startCountdown() {
+            let seconds = 10;
+            const countdownEl = document.getElementById('countdown');
+            
+            countdownInterval = setInterval(() => {
+                seconds--;
+                countdownEl.textContent = seconds;
+                
+                if (seconds <= 0) {
+                    clearInterval(countdownInterval);
+                    // Show accident modal after countdown
+                    setTimeout(() => {
+                        confirmModal.classList.remove('active');
+                        accidentModal.classList.add('active');
+                    }, 500);
+                }
+            }, 1000);
+        }
+
+        // Close modals on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeAllModals();
+            }
+        });
+
+        // --- CONFIGURATION ---
+        const config = {
+            useExternalModel: true, 
+            externalModelUrl: 'bicycle.glb', 
+            mainColor: 0xFF4D00
+        };
+
+        // --- KEYFRAME CONFIGURATION ---
+        const keyframes = {
+            // Section 1: Hero (Initial Load)
+            start: { 
+                x: 1.784, 
+                y: -0.531, 
+                z: -5.34, 
+                rotX: -0.055, 
+                rotY: 0.728, 
+                rotZ: -0.111, 
+                scale: 0.587 
+            },
+            // Section 2: Diagnostics (Center)
+            center: { 
+                x: 0.272, 
+                y: 0, 
+                z: -3.024, 
+                rotX: 0.001, 
+                rotY: 1.511, 
+                rotZ: -0.110, 
+                scale: 0.630 
+            },
+            // Section 4: Exit (Zoom Into Screen / Gone)
+            exit: { 
+                x: 0, 
+                y: 0, 
+                z: 15, // Moves past camera
+                rotX: 0.112, 
+                rotY: 2.575, 
+                rotZ: -0.110, 
+                scale: 0.587 
+            }
+        };
+
+        // --- LENIS SMOOTH SCROLL ---
+        const lenis = new Lenis({
+            duration: 1.2,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            direction: 'vertical',
+            smooth: true,
+        });
+        function raf(time) {
+            lenis.raf(time);
+            requestAnimationFrame(raf);
+        }
+        requestAnimationFrame(raf);
+
+        // --- THREE.JS SETUP ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0a0a0a, 0.02);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+        
+        const spotLight = new THREE.SpotLight(0xff4d00, 15);
+        spotLight.position.set(5, 10, 5);
+        scene.add(spotLight);
+        
+        const pointLight = new THREE.PointLight(0x0088ff, 2);
+        pointLight.position.set(-5, 0, 5);
+        scene.add(pointLight);
+
+        // Global variables
+        let activeModelGroup = new THREE.Group();
+        // Set Initial Position from Keyframes
+        const start = keyframes.start;
+        activeModelGroup.position.set(start.x, start.y, start.z);
+        activeModelGroup.rotation.set(start.rotX, start.rotY, start.rotZ);
+        activeModelGroup.scale.set(start.scale, start.scale, start.scale);
+        
+        scene.add(activeModelGroup);
+
+        let explosionParts = []; 
+
+        // --- MODEL LOADING ---
+        if (config.useExternalModel) {
+            const loader = new THREE.GLTFLoader();
+            loader.load(config.externalModelUrl, function (gltf) {
+                const model = gltf.scene;
+                const box = new THREE.Box3().setFromObject(model);
+                const center = box.getCenter(new THREE.Vector3());
+                model.position.sub(center); 
+                activeModelGroup.add(model);
+                prepareExplosion(activeModelGroup);
+                initScrollAnimations();
+            }, undefined, function (error) {
+                console.error('GLB Load Error. Falling back to procedural.', error);
+                createProceduralWheel();
+                initScrollAnimations();
+            });
+        } else {
+            createProceduralWheel();
+            initScrollAnimations();
+        }
+
+        function createProceduralWheel() {
+            while(activeModelGroup.children.length > 0){ 
+                activeModelGroup.remove(activeModelGroup.children[0]); 
+            }
+            const rimGroup = new THREE.Group();
+            const tireGroup = new THREE.Group();
+            const spokesGroup = new THREE.Group();
+            const hubGroup = new THREE.Group();
+
+            activeModelGroup.add(rimGroup, tireGroup, spokesGroup, hubGroup);
+
+            const metalMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.2, metalness: 0.8 });
+            const rubberMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 1.0 });
+            const accentMat = new THREE.MeshStandardMaterial({ color: config.mainColor, emissive: 0x551100, roughness: 0.2 });
+
+            const tire = new THREE.Mesh(new THREE.TorusGeometry(3, 0.3, 16, 100), rubberMat);
+            tireGroup.add(tire);
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.1, 16, 100), accentMat);
+            rimGroup.add(rim);
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1, 32), metalMat);
+            hub.rotation.x = Math.PI / 2;
+            hubGroup.add(hub);
+
+            for (let i = 0; i < 24; i++) {
+                const angle = (i / 24) * Math.PI * 2;
+                const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.7, 8), chromeMat);
+                spoke.position.set(Math.cos(angle) * 1.35, Math.sin(angle) * 1.35, i % 2 === 0 ? 0.15 : -0.15);
+                spoke.rotation.z = angle - Math.PI / 2;
+                spoke.rotation.x = i % 2 === 0 ? 0.05 : -0.05;
+                spokesGroup.add(spoke);
+            }
+
+            explosionParts = [
+                { mesh: tireGroup, vector: new THREE.Vector3(0, 0, -1), maxDist: 1.5 },
+                { mesh: rimGroup, vector: new THREE.Vector3(0, 0, -0.5), maxDist: 0.8 },
+                { mesh: spokesGroup, vector: new THREE.Vector3(0, 0, 0), maxDist: 0 }, 
+                { mesh: hubGroup, vector: new THREE.Vector3(0, 0, 1), maxDist: 1 }
+            ];
+            const start = keyframes.start;
+            activeModelGroup.position.set(start.x, start.y, start.z);
+        }
+
+        function prepareExplosion(model) {
+            model.traverse((child) => {
+                if (child.isMesh) {
+                    child.userData.originalPos = child.position.clone();
+                    const direction = child.position.clone().normalize();
+                    if (direction.length() === 0) direction.set(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize();
+                    explosionParts.push({ mesh: child, vector: direction, maxDist: 3 });
+                }
+            });
+        }
+
+        function initScrollAnimations() {
+            gsap.registerPlugin(ScrollTrigger);
+
+            const tlIntro = gsap.timeline();
+            tlIntro.to(".line-loader", { width: "100%", duration: 1.5, onComplete: () => gsap.to(".line-loader", { opacity: 0 }) })
+                   .to(".hero-text", { y: 0, opacity: 1, stagger: 0.1, duration: 1 }, "-=0.5")
+                   .to(".hero-sub", { opacity: 1, duration: 1 }, "-=0.8");
+
+            // Animation State Proxy
+            const animState = { explodeProgress: 0 };
+            
+            const updateExplosion = () => {
+                explosionParts.forEach(part => {
+                    if (part.mesh.userData && part.mesh.userData.originalPos) {
+                        const move = part.vector.clone().multiplyScalar(part.maxDist * animState.explodeProgress);
+                        part.mesh.position.copy(part.mesh.userData.originalPos).add(move);
+                    } else if (!config.useExternalModel && activeModelGroup.children.length > 0) {
+                        // Fallback procedural
+                        if (part.mesh === activeModelGroup.children[2]) { 
+                            const s = 1 + (0.1 * animState.explodeProgress);
+                            part.mesh.scale.set(s, s, s);
+                        } else {
+                            const move = part.vector.clone().multiplyScalar(part.maxDist * animState.explodeProgress);
+                            part.mesh.position.copy(new THREE.Vector3(0,0,0)).add(move);
+                        }
+                    }
+                });
+            };
+
+            // 1. Move to Center (Diagnostics)
+            gsap.timeline({
+                scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: 1 }
+            })
+            .to(activeModelGroup.position, { 
+                x: keyframes.center.x, 
+                y: keyframes.center.y, 
+                z: keyframes.center.z 
+            }, "move")
+            .to(activeModelGroup.rotation, { 
+                x: keyframes.center.rotX,
+                y: keyframes.center.rotY, 
+                z: keyframes.center.rotZ
+            }, "move");
+
+            // 2. Explosion at Diagnostics (0 to 1)
+            gsap.timeline({
+                scrollTrigger: { trigger: "#explode-trigger", start: "top bottom", end: "center center", scrub: 1 }
+            })
+            .to(animState, {
+                explodeProgress: 1,
+                onUpdate: updateExplosion
+            });
+
+            // 3. Reassemble at Services (1 to 0)
+            gsap.timeline({
+                scrollTrigger: { trigger: "#services", start: "top bottom", end: "center center", scrub: 1 }
+            })
+            .to(animState, {
+                explodeProgress: 0, // Reassemble
+                onUpdate: updateExplosion
+            });
+
+            // 4. Exit at Ride Fast (Move to Exit Position)
+            gsap.timeline({
+                scrollTrigger: { trigger: "#ride-fast", start: "top bottom", end: "top top", scrub: 1 }
+            })
+            .to(activeModelGroup.position, { 
+                x: keyframes.exit.x, 
+                y: keyframes.exit.y, 
+                z: keyframes.exit.z 
+            }, "exit")
+            .to(activeModelGroup.rotation, {
+                 x: keyframes.exit.rotX, 
+                 y: keyframes.exit.rotY, 
+                 z: keyframes.exit.rotZ 
+            }, "exit");
+
+            // 5. Parallax Image
+            gsap.to(".parallax-img", { yPercent: 20, ease: "none", scrollTrigger: { trigger: ".parallax-img", start: "top bottom", end: "bottom top", scrub: true } });
+
+            // 6. Ride Fast Text Animation
+            gsap.to(".ride-text-1", {
+                x: 100, // Move Right
+                scrollTrigger: {
+                    trigger: "#ride-fast",
+                    start: "top bottom",
+                    end: "bottom top",
+                    scrub: 1
+                }
+            });
+            gsap.to(".ride-text-2", {
+                x: -100, // Move Left
+                scrollTrigger: {
+                    trigger: "#ride-fast",
+                    start: "top bottom",
+                    end: "bottom top",
+                    scrub: 1
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!window.isDragging) {
+                activeModelGroup.rotation.y -= 0.003; 
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if(window.scrollY < 500) {
+                const x = (e.clientX / window.innerWidth - 0.5) * 2;
+                const y = (e.clientY / window.innerHeight - 0.5) * 2;
+                gsap.to(activeModelGroup.rotation, { x: y * 0.05, duration: 1 });
+            }
+        });
+
+    </script>
+</body>
+</html>
